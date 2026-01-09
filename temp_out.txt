@@ -1,0 +1,112 @@
+  final _targetValueController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _goals = List.of(widget.goals);
+  }
+
+  void _undoDelete(Goal goal, int index) {
+    setState(() {
+      _goals.insert(index, goal);
+    });
+  }
+
+  void _saveGoal({Goal? existingGoal}) async{
+    if (_formKey.currentState!.validate()) {
+          double.tryParse(_targetValueController.text) ?? 0.0;
+
+      if (existingGoal != null) {
+        existingGoal.title = title;
+        existingGoal.subtitle = subtitle;
+        existingGoal.targetValue = targetValue;
+
+        await _goalRepo.update(existingGoal);
+
+        setState(() {
+
+        });
+
+      } else {
+
+        final newGoal = Goal(
+      _targetValueController.clear();
+      Navigator.of(context).pop();
+    }
+  }
+
+  void _showGoalDialog({Goal? goalToEdit}) {
+    // Se for edição, preenchemos os controladores
+    if (goalToEdit != null) {
+      _titleController.text = goalToEdit.title;
+      _subtitleController.text = goalToEdit.subtitle;
+      _targetValueController.text = goalToEdit.targetValue.toString();
+    } else {
+      // Se for criação, garantimos que estão limpos
+      _titleController.clear();
+      _subtitleController.clear();
+      _targetValueController.clear();
+      _targetValueController.text = goalToEdit.targetValue.toString();
+    } else {
+      // Se for criação, garantimos que estão limpos
+      _titleController.clear();
+      _subtitleController.clear();
+      _targetValueController.clear();
+    }
+
+    // Define o título do Pop-up
+    final String dialogTitle =
+    goalToEdit == null ? 'Nova Meta' : 'Editar Meta';
+
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+      _targetValueController.clear();
+    }
+
+    // Define o título do Pop-up
+    final String dialogTitle =
+    goalToEdit == null ? 'Nova Meta' : 'Editar Meta';
+
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: Text(dialogTitle),
+          content: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+                  controller: _targetValueController,
+                  decoration: const InputDecoration(labelText: 'Valor da Meta (ex: 50)'),
+                  keyboardType: TextInputType.number,
+                  validator: (value) {
+                    if (value == null || value.isEmpty) {
+                      return 'Por favor, insira um valor';
+                    }
+                    if (double.tryParse(value) == null) {
+                      return 'Por favor, insira um número válido';
+                    }
+                    return null;
+                  },
+                ),
+              ],
+            ),
+          ),
+    _targetValueController.dispose();
+    super.dispose();
+  }
+
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Metas'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios),
+          // Devolve a lista atualizada para a HomeScreen
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        actions: [

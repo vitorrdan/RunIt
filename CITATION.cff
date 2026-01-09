@@ -1,0 +1,44 @@
+cff-version: 1.0.1
+message: Please cite this software using these metadata.
+title: Run It
+authors:
+  - family-names: Faria Rodrigues
+    given-names: Alessandra
+  - family-names: Ladeira Borges Kartabil
+    given-names: Bernardo
+  - family-names: Victor Rocha Costa
+    given-names: Daniel
+  - family-names: de Assis dos Reis
+    given-names: Gabriela
+  - family-names: Santos Belchior
+    given-names: Marcella
+  - family-names: Oliveira de Araujo
+    given-names: Raphael
+  - name-suffix: Professor
+    affiliation: PUC Minas
+    family-names: Neri Nobre
+    given-names: Cristiane
+  - name-suffix: Professor
+    affiliation: PUC Minas
+    family-names: Neves Rodrigues
+    given-names: Cristiano
+  - name-suffix: Professor
+    affiliation: PUC Minas
+    family-names: Amy Saldanha Rivero
+    given-names: Ilo
+  - name-suffix: Professor
+    affiliation: PUC Minas
+    family-names: Ramos Costa
+    given-names: Pedro Henrique 
+  - name-suffix: Professor
+    affiliation: PUC Minas
+    family-names: Ribeiro da Mota
+    given-names: Rosilane
+ 
+keywords:
+  - Saúde e Bem-Estar
+  - Exercícios Físicos
+repository-code: 
+license: CC-BY-4.0
+version: 1.0.0
+date-released: 2022-07-14

@@ -1,0 +1,372 @@
+// lib/presentation/screens/goals/goals_screen.dart
+
+import 'package:flutter/material.dart';
+import 'package:runit/data/repositories/sqlite/goal_repository.dart';
+import 'package:runit/core/theme/app_colors.dart';
+import 'package:runit/data/models/goal_model.dart';
+
+class GoalsScreen extends StatefulWidget {
+  final List<Goal> goals;
+
+  const GoalsScreen({super.key, required this.goals});
+
+  @override
+  State<GoalsScreen> createState() => _GoalsScreenState();
+}
+
+class _GoalsScreenState extends State<GoalsScreen> {
+  late List<Goal> _goals;
+  final GoalRepository _goalRepo = GoalRepository.instance;
+  final _formKey = GlobalKey<FormState>();
+  final _titleController = TextEditingController();
+  final _subtitleController = TextEditingController();
+  final _targetValueController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _goals = List.of(widget.goals);
+  }
+
+  void _undoDelete(Goal goal, int index) {
+    setState(() {
+      _goals.insert(index, goal);
+    });
+  }
+
+  void _saveGoal({Goal? existingGoal}) async{
+    if (_formKey.currentState!.validate()) {
+      final String title = _titleController.text;
+      final String subtitle = _subtitleController.text;
+      final double targetValue =
+          double.tryParse(_targetValueController.text) ?? 0.0;
+
+      if (existingGoal != null) {
+        existingGoal.title = title;
+        existingGoal.subtitle = subtitle;
+        existingGoal.targetValue = targetValue;
+
+        await _goalRepo.update(existingGoal);
+
+        setState(() {
+
+        });
+
+      } else {
+
+        final newGoal = Goal(
+          title: title,
+          subtitle: subtitle,
+          targetValue: targetValue,
+          currentValue: 0.0,
+          sortOrder: _goals.length,
+        );
+
+        final newId = await _goalRepo.insert(newGoal);
+        newGoal.id = newId;
+
+        setState(() {
+          _goals.add(newGoal);
+        });
+      }
+
+
+      _titleController.clear();
+      _subtitleController.clear();
+      _targetValueController.clear();
+      Navigator.of(context).pop();
+    }
+  }
+
+  void _showGoalDialog({Goal? goalToEdit}) {
+    // Se for edição, preenchemos os controladores
+    if (goalToEdit != null) {
+      _titleController.text = goalToEdit.title;
+      _subtitleController.text = goalToEdit.subtitle;
+      _targetValueController.text = goalToEdit.targetValue.toString();
+    } else {
+      // Se for criação, garantimos que estão limpos
+      _titleController.clear();
+      _subtitleController.clear();
+      _targetValueController.clear();
+    }
+
+    // Define o título do Pop-up
+    final String dialogTitle =
+    goalToEdit == null ? 'Nova Meta' : 'Editar Meta';
+
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: Text(dialogTitle),
+          content: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                TextFormField(
+                  controller: _titleController,
+                  decoration: const InputDecoration(labelText: 'Título'),
+                  validator: (value) {
+                    if (value == null || value.isEmpty) {
+                      return 'Por favor, insira um título';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16.0),
+                TextFormField(
+                  controller: _subtitleController,
+                  decoration: const InputDecoration(labelText: 'Subtítulo'),
+                  validator: (value) {
+                    if (value == null || value.isEmpty) {
+                      return 'Por favor, insira um subtítulo';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16.0),
+                TextFormField(
+                  controller: _targetValueController,
+                  decoration: const InputDecoration(labelText: 'Valor da Meta (ex: 50)'),
+                  keyboardType: TextInputType.number,
+                  validator: (value) {
+                    if (value == null || value.isEmpty) {
+                      return 'Por favor, insira um valor';
+                    }
+                    if (double.tryParse(value) == null) {
+                      return 'Por favor, insira um número válido';
+                    }
+                    return null;
+                  },
+                ),
+              ],
+            ),
+          ),
+          actions: <Widget>[
+            TextButton(
+              child: const Text('Cancelar'),
+              onPressed: () {
+                // Apenas fecha o pop-up sem salvar
+                Navigator.of(context).pop();
+              },
+            ),
+            ElevatedButton(
+              child: const Text('Salvar'),
+              onPressed: () {
+                // Chama a função _saveGoal, passando a meta
+                // a ser editada (ou null se for nova)
+                _saveGoal(existingGoal: goalToEdit);
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
+  void _deleteGoal(Goal goal) async {
+    // Primeiro, remove do banco de dados
+    if (goal.id != null) {
+      await _goalRepo.delete(goal.id!); // <-- EXCLUI DO BANCO
+    }
+
+    // ATUALIZA A ORDEM no banco após excluir
+    await _goalRepo.updateGoalsOrder(_goals);
+  }
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _subtitleController.dispose();
+    _targetValueController.dispose();
+    super.dispose();
+  }
+
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Metas'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios),
+          // Devolve a lista atualizada para a HomeScreen
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.notifications_none_outlined),
+            onPressed: () {},
+          )
+        ],
+      ),
+      body: ReorderableListView(
+        padding: const EdgeInsets.all(16.0),
+        proxyDecorator: (Widget child, int index, Animation<double> animation) {
+          return Material(
+            elevation: 4.0,
+            borderRadius: BorderRadius.circular(15.0),
+            color: AppColors.white,
+            shadowColor: Colors.black.withAlpha(26),
+            child: child,
+          );
+        },
+        onReorder: (int oldIndex, int newIndex)async {
+          setState(() {
+            if (newIndex > oldIndex) {
+              newIndex -= 1;
+            }
+            final Goal item = _goals.removeAt(oldIndex);
+            _goals.insert(newIndex, item);
+          });
+          await _goalRepo.updateGoalsOrder(_goals);
+        },
+        children: List.generate(_goals.length, (index) {
+          final goal = _goals[index];
+          return Dismissible(
+            key: ValueKey(goal),
+            direction: DismissDirection.startToEnd,
+
+            onDismissed: (direction) {
+              final Goal removedGoal = goal;
+              final int removedIndex = index;
+              setState(() {
+                _goals.remove(removedGoal);
+              });
+              ScaffoldMessenger.of(context).removeCurrentSnackBar();
+              // Mostra uma confirmação "Undo"
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text("Meta '${goal.title}' excluída"),
+                  action: SnackBarAction(
+                    label: 'DESFAZER',
+                    onPressed: () {
+                      _undoDelete(removedGoal, removedIndex);
+                    },
+                  ),
+
+                ),
+              ).closed.then((reason) {
+
+                if (reason != SnackBarClosedReason.action) {
+                  // Se o SnackBar fechou por tempo, ou
+                  // o usuário o dispensou, etc...
+                  // ...EXCLUIR PERMANENTEMENTE.
+                  _deleteGoal(removedGoal);
+                }
+              });
+            },
+
+            background: Container(
+              color: Colors.red,
+              padding: const EdgeInsets.symmetric(horizontal: 20.0),
+              alignment: Alignment.centerLeft,
+              child: const Icon(
+                Icons.delete,
+                color: Colors.white,
+              ),
+            ),
+
+            child: _GoalListItem(
+              // key: ValueKey(goal)
+              goal: goal,
+              index: index,
+              onEditPressed: () {
+                _showGoalDialog(goalToEdit: goal);
+              },
+            ),
+          );
+        }),
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () {
+          _showGoalDialog();
+        },
+        backgroundColor: AppColors.primaryOrange,
+        shape: const CircleBorder(),
+        child: const Icon(Icons.add, color: Colors.white),
+      ),
+    );
+  }
+}
+
+class _GoalListItem extends StatelessWidget {
+  const _GoalListItem({
+    //super.key,
+    required this.goal,
+    required this.index,
+    required this.onEditPressed,
+  });
+
+  final Goal goal;
+  final int index;
+  final VoidCallback onEditPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 2,
+      shadowColor: Colors.black.withAlpha(26),
+      color: AppColors.white,
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  goal.title,
+                  style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.darkBlue),
+                ),
+                const Spacer(),
+                Text(
+                  goal.progressPercentage,
+                  style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.darkBlue),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.edit_outlined),
+                  // 3. Conecta o callback ao botão
+                  onPressed: onEditPressed,
+                ),
+                ReorderableDragStartListener(
+                  index: index,
+                  child: const Padding(
+                    padding: EdgeInsets.only(right: 8.0),
+                    child: Icon(Icons.drag_handle, color: AppColors.grey),
+                  ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(left: 4),
+              child: Text(goal.subtitle, style: const TextStyle(color: AppColors.grey)),
+            ),
+            const SizedBox(height: 16),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4.0),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: LinearProgressIndicator(
+                  value: goal.progressDecimal,
+                  backgroundColor: AppColors.lightBackground,
+                  color: AppColors.primaryOrange,
+                  minHeight: 12,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
